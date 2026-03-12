@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Book App</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+body{
+font-family:system-ui;
+background:#0f172a;
+color:white;
+margin:0;
+padding:10px;
+}
+
+.container{
+max-width:600px;
+margin:auto;
+}
+
+.header{
+text-align:center;
+font-size:22px;
+font-weight:bold;
+color:#facc15;
+margin-bottom:10px;
+}
+
+.tabs{
+display:flex;
+gap:5px;
+margin-bottom:10px;
+}
+
+.tabs button{
+flex:1;
+padding:8px;
+border:none;
+border-radius:6px;
+background:#1e293b;
+color:white;
+}
+
+.active{
+background:#facc15!important;
+color:black!important;
+}
+
+.card{
+background:#1e293b;
+padding:10px;
+border-radius:8px;
+margin-bottom:10px;
+}
+
+input{
+width:100%;
+padding:8px;
+border:none;
+border-radius:6px;
+margin-top:5px;
+background:#334155;
+color:white;
+}
+
+button{
+padding:8px;
+border:none;
+border-radius:6px;
+margin-top:8px;
+background:#facc15;
+font-weight:bold;
+}
+
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:6px;
+}
+
+.entry{
+background:#334155;
+padding:8px;
+border-radius:6px;
+margin-bottom:6px;
+font-size:14px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">📒 Cash Book</div>
+
+<div class="tabs">
+<button onclick="showTab('cash')" id="cashTab">Cash</button>
+<button onclick="showTab('purchase')" id="purchaseTab">Purchase</button>
+<button onclick="showTab('calc')" id="calcTab">Calc</button>
+</div>
+
+<!-- CASH BOOK -->
+
+<div id="cash">
+
+<div class="card">
+
+<input type="date" id="date">
+
+<div class="grid">
+
+<input placeholder="Opening Balance" id="opening">
+
+<input placeholder="Received" id="received">
+
+<input placeholder="Out" id="out">
+
+</div>
+
+<button onclick="saveEntry()">Save Entry</button>
+
+<button onclick="exportPDF()">Monthly PDF</button>
+
+</div>
+
+<div id="entries"></div>
+
+</div>
+
+<!-- PURCHASE -->
+
+<div id="purchase" style="display:none">
+
+<div class="card">
+
+<input type="date" id="pdate">
+
+<input placeholder="Item Name" id="item">
+
+<div class="grid">
+
+<input placeholder="Qty" id="qty">
+
+<input placeholder="Rate" id="rate">
+
+</div>
+
+<button onclick="addPurchase()">Add Purchase</button>
+
+</div>
+
+<div id="purchases"></div>
+
+</div>
+
+<!-- CALCULATOR -->
+
+<div id="calc" style="display:none">
+
+<div class="card">
+
+<input id="display" value="0">
+
+<div class="grid">
+
+<button onclick="press('7')">7</button>
+<button onclick="press('8')">8</button>
+<button onclick="press('9')">9</button>
+<button onclick="press('/')">÷</button>
+
+<button onclick="press('4')">4</button>
+<button onclick="press('5')">5</button>
+<button onclick="press('6')">6</button>
+<button onclick="press('*')">×</button>
+
+<button onclick="press('1')">1</button>
+<button onclick="press('2')">2</button>
+<button onclick="press('3')">3</button>
+<button onclick="press('-')">-</button>
+
+<button onclick="press('0')">0</button>
+<button onclick="press('.')">.</button>
+<button onclick="calc()">=</button>
+<button onclick="press('+')">+</button>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("cashbook")) || {days:[], purchases:[]};
+
+function saveData(){
+localStorage.setItem("cashbook",JSON.stringify(data));
+}
+
+function showTab(tab){
+
+document.getElementById("cash").style.display="none";
+document.getElementById("purchase").style.display="none";
+document.getElementById("calc").style.display="none";
+
+document.getElementById(tab).style.display="block";
+
+}
+
+function saveEntry(){
+
+let date=document.getElementById("date").value;
+let opening=parseFloat(document.getElementById("opening").value)||0;
+let received=parseFloat(document.getElementById("received").value)||0;
+let out=parseFloat(document.getElementById("out").value)||0;
+
+if(data.days.length>0 && opening==0){
+
+opening=data.days[data.days.length-1].closing;
+
+}
+
+let closing=opening+received-out;
+
+data.days.push({date,opening,received,out,closing});
+
+saveData();
+
+render();
+
+}
+
+function render(){
+
+let html="";
+
+data.days.forEach(d=>{
+
+html+=`
+<div class="entry">
+
+📅 ${d.date}<br>
+
+Opening ₹${d.opening}<br>
+Received ₹${d.received}<br>
+Out ₹${d.out}<br>
+<b>Closing ₹${d.closing}</b>
+
+</div>
+`;
+
+});
+
+document.getElementById("entries").innerHTML=html;
+
+renderPurchases();
+
+}
+
+function addPurchase(){
+
+let date=document.getElementById("pdate").value;
+let item=document.getElementById("item").value;
+let qty=parseFloat(document.getElementById("qty").value)||0;
+let rate=parseFloat(document.getElementById("rate").value)||0;
+
+let amount=qty*rate;
+
+data.purchases.push({date,item,qty,rate,amount});
+
+saveData();
+
+renderPurchases();
+
+}
+
+function renderPurchases(){
+
+let html="";
+
+data.purchases.forEach(p=>{
+
+html+=`
+<div class="entry">
+
+${p.item}<br>
+
+${p.qty} × ${p.rate}<br>
+
+<b>₹${p.amount}</b>
+
+</div>
+`;
+
+});
+
+document.getElementById("purchases").innerHTML=html;
+
+}
+
+function press(v){
+
+let d=document.getElementById("display");
+
+if(d.value=="0") d.value=v;
+else d.value+=v;
+
+}
+
+function calc(){
+
+let d=document.getElementById("display");
+
+d.value=eval(d.value);
+
+}
+
+function exportPDF(){
+
+const { jsPDF } = window.jspdf;
+
+let doc=new jsPDF();
+
+doc.text("Cash Book Statement",20,20);
+
+let y=30;
+
+data.days.forEach(d=>{
+
+doc.text(`${d.date}  Open:${d.opening} Rec:${d.received} Out:${d.out} Close:${d.closing}`,10,y);
+
+y+=10;
+
+});
+
+doc.save("cashbook.pdf");
+
+}
+
+render();
+
+</script>
+
+</body>
+</html>
